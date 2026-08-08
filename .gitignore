@@ -1,0 +1,15 @@
+.docker-config/
+.pnpm-store/
+.env
+.env.*
+!.env.example
+frontend/node_modules/
+frontend/dist/
+backend/**/__pycache__/
+**/*.pyc
+# Deployment hygiene
+reports/
+**/*.bak*
+**/*.cloudbak-*
+**/*.cloudfix-*
+**/*.pre-*

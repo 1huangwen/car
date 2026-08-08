@@ -1,0 +1,68 @@
+
+services:
+  backend:
+    restart: unless-stopped
+    env_file:
+      - ../.env
+    build:
+      context: ..
+      dockerfile: deploy/backend.Dockerfile
+    environment:
+      CAR_ENVIRONMENT: docker
+      CAR_DATABASE_URL: postgresql+asyncpg://car:car@postgres:5432/car_agents
+      CAR_MINIO_ENDPOINT: minio:9000
+      CAR_MINIO_ACCESS_KEY: minioadmin
+      CAR_MINIO_SECRET_KEY: minioadmin
+      CAR_SAFETY_MODEL_MODE: qwen
+      CAR_AUTONOMOUS_PLANNING_ENABLED: "true"
+      CAR_AUTONOMOUS_PREVIEW_BUDGET_SECONDS: "90"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health/ready')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  frontend:
+    restart: unless-stopped
+    build:
+      context: ..
+      dockerfile: deploy/frontend.Dockerfile
+    ports: ["80:80"]
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  postgres:
+    restart: unless-stopped
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: car_agents
+      POSTGRES_USER: car
+      POSTGRES_PASSWORD: car
+    # Keep the database private; local developers can still reach it from the
+    # host, while the ECS security group never exposes PostgreSQL publicly.
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: ["postgres_data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U car -d car_agents"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+  minio:
+    restart: unless-stopped
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    # MinIO is an internal dependency and must not be reachable from the WAN.
+    ports: ["127.0.0.1:9000:9000", "127.0.0.1:9001:9001"]
+    volumes: ["minio_data:/data"]
+volumes:
+  postgres_data:
+  minio_data:

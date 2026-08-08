@@ -1,0 +1,3 @@
+services:
+  postgres:
+    image: docker.m.daocloud.io/library/postgres:16

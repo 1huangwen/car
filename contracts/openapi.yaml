@@ -1,0 +1,252 @@
+openapi: 3.0.3
+info:
+  title: Car Multi-Agent Platform API
+  version: 0.2.0
+paths:
+  /health/live:
+    get:
+      responses:
+        '200': {description: Service is alive}
+  /health/ready:
+    get:
+      responses:
+        '200': {description: Service is ready}
+  /api/v1/sessions:
+    post:
+      summary: Create a vehicle interaction session
+      requestBody:
+        required: false
+        content:
+          application/json: {schema: {$ref: '#/components/schemas/SessionCreateRequest'}}
+      responses:
+        '200': {description: Session created, content: {application/json: {schema: {$ref: '#/components/schemas/SessionCreated'}}}}
+  /api/v1/sessions/{session_id}/turns:
+    post:
+      summary: Submit a user turn
+      parameters:
+        - {in: path, name: session_id, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json: {schema: {$ref: '#/components/schemas/TurnRequest'}}
+      responses:
+        '202': {description: Task accepted, content: {application/json: {schema: {$ref: '#/components/schemas/TaskEvent'}}}}
+        '404': {description: Session not found}
+  /api/v1/sessions/{session_id}/turns/stream:
+    post:
+      summary: Stream a vehicle interaction as Server-Sent Events
+      parameters:
+        - {in: path, name: session_id, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json: {schema: {$ref: '#/components/schemas/TurnRequest'}}
+      responses:
+        '200':
+          description: SSE stream
+          content:
+            text/event-stream: {schema: {$ref: '#/components/schemas/StreamEvent'}}
+  /api/v1/progress/{task_id}:
+    get:
+      summary: Poll interaction progress
+      parameters:
+        - {in: path, name: task_id, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: Progress state, content: {application/json: {schema: {$ref: '#/components/schemas/ProgressResponse'}}}}
+  /api/v1/voice/transcribe:
+    post:
+      summary: Browser transcript handoff (mock provider)
+      requestBody:
+        required: true
+        content:
+          application/json: {schema: {$ref: '#/components/schemas/VoiceTranscriptionRequest'}}
+      responses:
+        '200': {description: Transcript, content: {application/json: {schema: {$ref: '#/components/schemas/VoiceTranscriptionResponse'}}}}
+  /api/v1/evaluations:
+    post:
+      summary: Score a vehicle interaction
+      requestBody:
+        required: true
+        content:
+          application/json: {schema: {$ref: '#/components/schemas/EvaluationRequest'}}
+      responses:
+        '201': {description: Evaluation created, content: {application/json: {schema: {$ref: '#/components/schemas/EvaluationRecord'}}}}
+    get:
+      parameters:
+        - {in: query, name: low_score_only, required: false, schema: {type: boolean, default: false}}
+      responses:
+        '200': {description: Evaluation records}
+  /api/v1/evaluations/{evaluation_id}:
+    get:
+      parameters:
+        - {in: path, name: evaluation_id, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: Evaluation record}
+        '404': {description: Evaluation not found}
+  /api/v1/fine-tuning/datasets/export:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json: {schema: {$ref: '#/components/schemas/DatasetExportRequest'}}
+      responses:
+        '201': {description: Dataset exported, content: {application/json: {schema: {$ref: '#/components/schemas/DatasetExportResponse'}}}}
+  /api/v1/fine-tuning/speech-samples/generate:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json: {schema: {$ref: '#/components/schemas/SpeechSampleGenerationRequest'}}
+      responses:
+        '200': {description: Speech samples generated}
+  /api/v1/fine-tuning/speech-samples/validate:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json: {schema: {$ref: '#/components/schemas/SpeechSampleValidationRequest'}}
+      responses:
+        '200': {description: Speech samples validated}
+  /api/v1/fine-tuning/tasks/sft:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json: {schema: {$ref: '#/components/schemas/MockTaskRequest'}}
+      responses:
+        '202': {description: Mock SFT task accepted, content: {application/json: {schema: {$ref: '#/components/schemas/MockTaskResponse'}}}}
+  /api/v1/fine-tuning/tasks/dpo:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json: {schema: {$ref: '#/components/schemas/MockTaskRequest'}}
+      responses:
+        '202': {description: Mock DPO task accepted}
+  /api/v1/fine-tuning/tasks/{task_id}:
+    get:
+      parameters:
+        - {in: path, name: task_id, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: Fine-tuning task}
+        '404': {description: Task not found}
+  /api/v1/fine-tuning/models/register:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json: {schema: {$ref: '#/components/schemas/ModelRegisterRequest'}}
+      responses:
+        '201': {description: Model registered}
+  /api/v1/fine-tuning/models:
+    get:
+      responses:
+        '200': {description: Registered models}
+  /api/v1/fine-tuning/models/{version}/rollback:
+    post:
+      parameters:
+        - {in: path, name: version, required: true, schema: {type: string}}
+      responses:
+        '200': {description: Model rolled back}
+  /api/v1/fine-tuning/evaluations:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json: {schema: {$ref: '#/components/schemas/EvaluationCreateRequest'}}
+      responses:
+        '201': {description: Model evaluation recorded}
+  /api/v1/fine-tuning/evaluations/{model_version}:
+    get:
+      parameters:
+        - {in: path, name: model_version, required: true, schema: {type: string}}
+      responses:
+        '200': {description: Model evaluation records}
+components:
+  schemas:
+    SessionCreateRequest: {type: object}
+    SessionCreated:
+      type: object
+      required: [session_id, vehicle_state, mock]
+      properties:
+        session_id: {type: string}
+        vehicle_state: {type: object}
+        mock: {type: boolean}
+    TurnRequest:
+      type: object
+      required: [text]
+      properties:
+        text: {type: string, minLength: 1, maxLength: 500}
+        vehicle_state: {type: object, nullable: true}
+    TaskEvent:
+      type: object
+      required: [event_id, event_type, event_version, trace_id, payload]
+      properties:
+        event_id: {type: string, format: uuid}
+        event_type: {type: string}
+        event_version: {type: integer}
+        task_id: {type: string, format: uuid, nullable: true}
+        trace_id: {type: string}
+        occurred_at: {type: string, format: date-time}
+        payload: {type: object}
+        routing_mode: {type: string, default: mock}
+        first_event_ms: {type: integer, nullable: true, minimum: 0}
+        first_token_ms: {type: integer, nullable: true, minimum: 0}
+        safety_latency_ms: {type: integer, nullable: true, minimum: 0}
+        rag_latency_ms: {type: integer, nullable: true, minimum: 0}
+        model_latency_ms: {type: integer, nullable: true, minimum: 0}
+        total_latency_ms: {type: integer, nullable: true, minimum: 0}
+        cache_hit: {type: boolean, default: false}
+    StreamEvent:
+      type: object
+      required: [event_id, event_type, event_version, trace_id, payload]
+      properties:
+        event_id: {type: string, format: uuid}
+        event_type: {type: string, enum: [phase, safety, delta, fallback, final, error]}
+        event_version: {type: integer}
+        task_id: {type: string, format: uuid, nullable: true}
+        trace_id: {type: string}
+        occurred_at: {type: string, format: date-time}
+        payload: {type: object}
+        routing_mode: {type: string, default: mock}
+        first_event_ms: {type: integer, nullable: true, minimum: 0}
+        first_token_ms: {type: integer, nullable: true, minimum: 0}
+        safety_latency_ms: {type: integer, nullable: true, minimum: 0}
+        rag_latency_ms: {type: integer, nullable: true, minimum: 0}
+        model_latency_ms: {type: integer, nullable: true, minimum: 0}
+        total_latency_ms: {type: integer, nullable: true, minimum: 0}
+        cache_hit: {type: boolean, default: false}
+    ProgressResponse:
+      type: object
+      required: [task_id, status, progress, phase, message]
+      properties:
+        task_id: {type: string, format: uuid}
+        status: {type: string, example: completed}
+        progress: {type: integer, minimum: 0, maximum: 100}
+        phase: {type: string}
+        message: {type: string}
+    VoiceTranscriptionRequest:
+      type: object
+      required: [text]
+      properties:
+        text: {type: string, minLength: 1, maxLength: 2000}
+        locale: {type: string, default: zh-CN}
+        source: {type: string, default: browser}
+    VoiceTranscriptionResponse:
+      type: object
+      required: [text, locale, provider, mock]
+      properties:
+        text: {type: string}
+        locale: {type: string}
+        provider: {type: string, example: browser-transcript}
+        mock: {type: boolean}
+    EvaluationRequest: {type: object}
+    EvaluationRecord: {type: object}
+    DatasetExportRequest: {type: object}
+    DatasetExportResponse: {type: object}
+    SpeechSampleGenerationRequest: {type: object}
+    SpeechSampleValidationRequest: {type: object}
+    MockTaskRequest: {type: object}
+    MockTaskResponse: {type: object}
+    ModelRegisterRequest: {type: object}
+    EvaluationCreateRequest: {type: object}
